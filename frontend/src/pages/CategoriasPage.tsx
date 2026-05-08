@@ -1,98 +1,75 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import CategoriaList from '../components/CategoriaList'
 import CategoriaModal from '../components/CategoriaModal'
-import { API_BASE_URL } from '../api/config'
+import {
+  createCategoria,
+  deleteCategoria,
+  listCategorias,
+  updateCategoria,
+} from '../api/categorias'
 import type { Categoria, CategoriaInput } from '../types/categoria'
-import type { StandardResponse } from '../types/response'
+
+const CATEGORIAS_QUERY_KEY = ['categorias'] as const
 
 const CategoriasPage = () => {
-  const [categorias, setCategorias] = useState<Categoria[]>([])
+  const queryClient = useQueryClient()
+
+  // ---- Estado local del modal ----
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [categoriaSeleccionada, setCategoriaSeleccionada] =
     useState<Categoria | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
 
-  const cargarCategorias = async () => {
-    setIsLoading(true)
-    setError(null)
+  // ---- Lectura: useQuery ----
+  const {
+    data: categorias = [],
+    isLoading,
+    isError,
+  } = useQuery({
+    queryKey: CATEGORIAS_QUERY_KEY,
+    queryFn: listCategorias,
+  })
 
-    try {
-      const response = await fetch(`${API_BASE_URL}/categorias/`)
-      if (!response.ok) {
-        throw new Error('No se pudieron cargar las categorías.')
-      }
-      const payload: StandardResponse<Categoria[]> = await response.json()
-      setCategorias(payload.data ?? [])
-    } catch {
-      setError('Ocurrió un error al cargar las categorías.')
-    } finally {
-      setIsLoading(false)
-    }
-  }
+  // ---- Mutaciones: useMutation ----
+  const invalidateList = () =>
+    queryClient.invalidateQueries({ queryKey: CATEGORIAS_QUERY_KEY })
 
-  useEffect(() => {
-    void cargarCategorias()
-  }, [])
-
-  const handleCreate = async (data: CategoriaInput) => {
-    setError(null)
-    try {
-      const response = await fetch(`${API_BASE_URL}/categorias/`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      })
-      if (!response.ok) {
-        throw new Error('No se pudo crear la categoría.')
-      }
-      await cargarCategorias()
+  const createMutation = useMutation({
+    mutationFn: (data: CategoriaInput) => createCategoria(data),
+    onSuccess: () => {
+      invalidateList()
       handleCloseModal()
-    } catch {
-      setError('Ocurrió un error al crear la categoría.')
-    }
-  }
+    },
+    onError: () => setActionError('No se pudo crear la categoría.'),
+  })
 
-  const handleUpdate = async (id: number, data: CategoriaInput) => {
-    setError(null)
-    try {
-      const response = await fetch(`${API_BASE_URL}/categorias/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      })
-      if (!response.ok) {
-        throw new Error('No se pudo actualizar la categoría.')
-      }
-      await cargarCategorias()
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: number; data: CategoriaInput }) =>
+      updateCategoria(id, data),
+    onSuccess: () => {
+      invalidateList()
       handleCloseModal()
-    } catch {
-      setError('Ocurrió un error al actualizar la categoría.')
-    }
-  }
+    },
+    onError: () => setActionError('No se pudo actualizar la categoría.'),
+  })
 
-  const handleDelete = async (id: number) => {
-    setError(null)
-    try {
-      const response = await fetch(`${API_BASE_URL}/categorias/${id}`, {
-        method: 'DELETE',
-      })
-      if (!response.ok) {
-        throw new Error('No se pudo eliminar la categoría.')
-      }
-      await cargarCategorias()
-    } catch {
-      setError('Ocurrió un error al eliminar la categoría.')
-    }
-  }
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => deleteCategoria(id),
+    onSuccess: () => invalidateList(),
+    onError: () => setActionError('No se pudo eliminar la categoría.'),
+  })
 
+  // ---- Handlers de UI ----
   const handleOpenCreateModal = () => {
     setCategoriaSeleccionada(null)
+    setActionError(null)
     setIsModalOpen(true)
   }
 
   const handleOpenEditModal = (categoria: Categoria) => {
     setCategoriaSeleccionada(categoria)
+    setActionError(null)
     setIsModalOpen(true)
   }
 
@@ -101,12 +78,18 @@ const CategoriasPage = () => {
     setCategoriaSeleccionada(null)
   }
 
-  const handleSubmitCategoria = async (data: CategoriaInput) => {
+  const handleSubmitCategoria = (data: CategoriaInput) => {
+    setActionError(null)
     if (categoriaSeleccionada) {
-      await handleUpdate(categoriaSeleccionada.id, data)
+      updateMutation.mutate({ id: categoriaSeleccionada.id, data })
       return
     }
-    await handleCreate(data)
+    createMutation.mutate(data)
+  }
+
+  const handleDelete = (id: number) => {
+    setActionError(null)
+    deleteMutation.mutate(id)
   }
 
   return (
@@ -129,13 +112,19 @@ const CategoriasPage = () => {
           </div>
         )}
 
-        {error && (
+        {isError && (
           <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-            {error}
+            Ocurrió un error al cargar las categorías.
           </div>
         )}
 
-        {!isLoading && (
+        {actionError && (
+          <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            {actionError}
+          </div>
+        )}
+
+        {!isLoading && !isError && (
           <CategoriaList
             categorias={categorias}
             onEdit={handleOpenEditModal}

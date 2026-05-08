@@ -1,98 +1,74 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import ProductoList from '../components/ProductoList'
 import ProductoModal from '../components/ProductoModal'
-import { API_BASE_URL } from '../api/config'
+import {
+  createProducto,
+  deleteProducto,
+  listProductos,
+  updateProducto,
+} from '../api/productos'
 import type { Producto, ProductoInput } from '../types/producto'
-import type { StandardResponse } from '../types/response'
+
+const PRODUCTOS_QUERY_KEY = ['productos'] as const
 
 const ProductsPage = () => {
-  const [productos, setProductos] = useState<Producto[]>([])
+  const queryClient = useQueryClient()
+
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [productoSeleccionado, setProductoSeleccionado] =
     useState<Producto | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
 
-  const cargarProductos = async () => {
-    setIsLoading(true)
-    setError(null)
+  // ---- Lectura: useQuery ----
+  const {
+    data: productos = [],
+    isLoading,
+    isError,
+  } = useQuery({
+    queryKey: PRODUCTOS_QUERY_KEY,
+    queryFn: listProductos,
+  })
 
-    try {
-      const response = await fetch(`${API_BASE_URL}/productos/`)
-      if (!response.ok) {
-        throw new Error('No se pudieron cargar los productos.')
-      }
-      const payload: StandardResponse<Producto[]> = await response.json()
-      setProductos(payload.data ?? [])
-    } catch {
-      setError('Ocurrió un error al cargar los productos.')
-    } finally {
-      setIsLoading(false)
-    }
-  }
+  // ---- Mutaciones: useMutation ----
+  const invalidateList = () =>
+    queryClient.invalidateQueries({ queryKey: PRODUCTOS_QUERY_KEY })
 
-  useEffect(() => {
-    void cargarProductos()
-  }, [])
-
-  const handleCreate = async (data: ProductoInput) => {
-    setError(null)
-    try {
-      const response = await fetch(`${API_BASE_URL}/productos/`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      })
-      if (!response.ok) {
-        throw new Error('No se pudo crear el producto.')
-      }
-      await cargarProductos()
+  const createMutation = useMutation({
+    mutationFn: (data: ProductoInput) => createProducto(data),
+    onSuccess: () => {
+      invalidateList()
       handleCloseModal()
-    } catch {
-      setError('Ocurrió un error al crear el producto.')
-    }
-  }
+    },
+    onError: () => setActionError('No se pudo crear el producto.'),
+  })
 
-  const handleUpdate = async (id: number, data: ProductoInput) => {
-    setError(null)
-    try {
-      const response = await fetch(`${API_BASE_URL}/productos/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      })
-      if (!response.ok) {
-        throw new Error('No se pudo actualizar el producto.')
-      }
-      await cargarProductos()
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: number; data: ProductoInput }) =>
+      updateProducto(id, data),
+    onSuccess: () => {
+      invalidateList()
       handleCloseModal()
-    } catch {
-      setError('Ocurrió un error al actualizar el producto.')
-    }
-  }
+    },
+    onError: () => setActionError('No se pudo actualizar el producto.'),
+  })
 
-  const handleDelete = async (id: number) => {
-    setError(null)
-    try {
-      const response = await fetch(`${API_BASE_URL}/productos/${id}`, {
-        method: 'DELETE',
-      })
-      if (!response.ok) {
-        throw new Error('No se pudo eliminar el producto.')
-      }
-      await cargarProductos()
-    } catch {
-      setError('Ocurrió un error al eliminar el producto.')
-    }
-  }
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => deleteProducto(id),
+    onSuccess: () => invalidateList(),
+    onError: () => setActionError('No se pudo eliminar el producto.'),
+  })
 
+  // ---- Handlers de UI ----
   const handleOpenCreateModal = () => {
     setProductoSeleccionado(null)
+    setActionError(null)
     setIsModalOpen(true)
   }
 
   const handleOpenEditModal = (producto: Producto) => {
     setProductoSeleccionado(producto)
+    setActionError(null)
     setIsModalOpen(true)
   }
 
@@ -101,12 +77,18 @@ const ProductsPage = () => {
     setProductoSeleccionado(null)
   }
 
-  const handleSubmitProducto = async (data: ProductoInput) => {
+  const handleSubmitProducto = (data: ProductoInput) => {
+    setActionError(null)
     if (productoSeleccionado) {
-      await handleUpdate(productoSeleccionado.id, data)
+      updateMutation.mutate({ id: productoSeleccionado.id, data })
       return
     }
-    await handleCreate(data)
+    createMutation.mutate(data)
+  }
+
+  const handleDelete = (id: number) => {
+    setActionError(null)
+    deleteMutation.mutate(id)
   }
 
   return (
@@ -129,13 +111,19 @@ const ProductsPage = () => {
           </div>
         )}
 
-        {error && (
+        {isError && (
           <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-            {error}
+            Ocurrió un error al cargar los productos.
           </div>
         )}
 
-        {!isLoading && (
+        {actionError && (
+          <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            {actionError}
+          </div>
+        )}
+
+        {!isLoading && !isError && (
           <ProductoList
             productos={productos}
             onEdit={handleOpenEditModal}
