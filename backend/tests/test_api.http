@@ -1,0 +1,213 @@
+@baseUrl = http://127.0.0.1:8000
+
+###############################################################################
+# 1) CATEGORÍAS — CRUD
+###############################################################################
+
+### Crear categoría raíz "Bebidas"
+POST {{baseUrl}}/categorias/
+Content-Type: application/json
+
+{
+  "nombre": "Bebidas",
+  "descripcion": "Categoría general de bebidas",
+  "imagen_url": null,
+  "parent_id": null
+}
+
+### Crear sub-categoría "Gaseosas" (parent_id = 1)
+POST {{baseUrl}}/categorias/
+Content-Type: application/json
+
+{
+  "nombre": "Gaseosas",
+  "descripcion": "Bebidas gasificadas",
+  "parent_id": 1
+}
+
+### Listar categorías
+GET {{baseUrl}}/categorias/
+
+### Obtener categoría por id
+GET {{baseUrl}}/categorias/1
+
+### Actualizar categoría 1
+PUT {{baseUrl}}/categorias/1
+Content-Type: application/json
+
+{
+  "nombre": "Bebidas",
+  "descripcion": "Bebidas frías y calientes",
+  "imagen_url": "https://example.com/bebidas.png",
+  "parent_id": null
+}
+
+### Eliminar (soft delete) categoría 2
+DELETE {{baseUrl}}/categorias/2
+
+
+###############################################################################
+# 2) PRODUCTOS — CRUD
+###############################################################################
+
+### Crear producto "Coca-Cola 500ml"
+POST {{baseUrl}}/productos/
+Content-Type: application/json
+
+{
+  "nombre": "Coca-Cola 500ml",
+  "descripcion": "Botella de gaseosa cola 500ml",
+  "precio_base": "1500.00",
+  "imagenes_url": [
+    "https://example.com/coca-1.png",
+    "https://example.com/coca-2.png"
+  ],
+  "stock_cantidad": 50,
+  "disponible": true
+}
+
+### Crear segundo producto "Hamburguesa Clásica"
+POST {{baseUrl}}/productos/
+Content-Type: application/json
+
+{
+  "nombre": "Hamburguesa Clásica",
+  "descripcion": "Pan, carne, queso, lechuga y tomate",
+  "precio_base": "4500.00",
+  "imagenes_url": ["https://example.com/burger.png"],
+  "stock_cantidad": 20,
+  "disponible": true
+}
+
+### Listar productos
+GET {{baseUrl}}/productos/
+
+### Listar productos con paginación
+GET {{baseUrl}}/productos/?skip=0&limit=10
+
+### Obtener producto por id
+GET {{baseUrl}}/productos/1
+
+### Actualizar producto
+PUT {{baseUrl}}/productos/1
+Content-Type: application/json
+
+{
+  "nombre": "Coca-Cola 500ml",
+  "descripcion": "Botella PET 500ml — pack x6",
+  "precio_base": "1750.00",
+  "imagenes_url": ["https://example.com/coca-pack.png"],
+  "stock_cantidad": 30,
+  "disponible": true
+}
+
+### Eliminar (soft delete) producto
+DELETE {{baseUrl}}/productos/1
+
+
+###############################################################################
+# 3) INGREDIENTES — CRUD
+###############################################################################
+
+### Crear ingrediente alérgeno
+POST {{baseUrl}}/ingredientes/
+Content-Type: application/json
+
+{
+  "nombre": "Gluten",
+  "descripcion": "Proteína presente en el trigo",
+  "es_alergeno": true
+}
+
+### Crear ingrediente común
+POST {{baseUrl}}/ingredientes/
+Content-Type: application/json
+
+{
+  "nombre": "Lechuga",
+  "descripcion": "Hojas verdes frescas",
+  "es_alergeno": false
+}
+
+### Listar ingredientes
+GET {{baseUrl}}/ingredientes/
+
+### Obtener ingrediente por id
+GET {{baseUrl}}/ingredientes/1
+
+### Actualizar ingrediente
+PUT {{baseUrl}}/ingredientes/1
+Content-Type: application/json
+
+{
+  "nombre": "Gluten",
+  "descripcion": "Proteína del trigo, cebada y centeno",
+  "es_alergeno": true
+}
+
+### Eliminar ingrediente
+DELETE {{baseUrl}}/ingredientes/2
+
+
+###############################################################################
+# 4) PRODUCTO_CATEGORIA — Relación N:M
+###############################################################################
+
+### Asociar producto 2 (Hamburguesa) con categoría 1 (Bebidas) — categoría principal
+POST {{baseUrl}}/producto-categorias/
+Content-Type: application/json
+
+{
+  "producto_id": 2,
+  "categoria_id": 1,
+  "es_principal": true
+}
+
+### Listar todas las asociaciones producto-categoría
+GET {{baseUrl}}/producto-categorias/
+
+### Cambiar el flag es_principal
+PUT {{baseUrl}}/producto-categorias/2/1
+Content-Type: application/json
+
+{
+  "es_principal": false
+}
+
+### Eliminar asociación producto-categoría
+DELETE {{baseUrl}}/producto-categorias/2/1
+
+
+###############################################################################
+# 5) PRODUCTO_INGREDIENTE — Relación N:M
+###############################################################################
+
+### Asociar producto 2 con ingrediente 1 (Gluten) — no removible
+POST {{baseUrl}}/producto-ingredientes/
+Content-Type: application/json
+
+{
+  "producto_id": 2,
+  "ingrediente_id": 1,
+  "es_removible": false
+}
+
+### Listar todas las asociaciones producto-ingrediente
+GET {{baseUrl}}/producto-ingredientes/
+
+### Marcar el ingrediente como removible
+PUT {{baseUrl}}/producto-ingredientes/2/1
+Content-Type: application/json
+
+{
+  "es_removible": true
+}
+
+### Eliminar asociación producto-ingrediente
+DELETE {{baseUrl}}/producto-ingredientes/2/1
+
+
+###############################################################################
+# Health check
+###############################################################################
+GET {{baseUrl}}/
